@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GTI Configurator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0c0c0c;--surface:#161616;--surface2:#1e1e1e;
+  --border:#2a2a2a;--border2:#383838;
+  --text:#f0f0f0;--muted:#888;--dim:#484848;
+  --accent:#DC143C;--accent-dim:rgba(220,20,60,.13);--accent-h:#e6274e;
+  --sw:316px;--nh:56px;--r:8px;
+  font-family:'Inter',system-ui,sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+button{cursor:pointer;border:none;background:none;font-family:inherit;color:inherit}
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* ── Navbar ── */
+.navbar{
+  display:flex;align-items:center;gap:16px;height:var(--nh);
+  padding:0 18px;background:rgba(12,12,12,.94);
+  border-bottom:1px solid var(--border);backdrop-filter:blur(14px);
+  z-index:100;flex-shrink:0;
+}
+.brand{display:flex;align-items:baseline;gap:6px;margin-right:4px;flex-shrink:0}
+.brand b{font-size:20px;font-weight:800;color:var(--accent);letter-spacing:-.5px}
+.brand span{font-size:13px;color:var(--muted)}
+.gen-picker{display:flex;gap:4px}
+.gen-btn{
+  display:flex;flex-direction:column;align-items:center;
+  padding:4px 13px;border-radius:var(--r);
+  border:1px solid var(--border);background:var(--surface);
+  color:var(--muted);font-size:12px;gap:1px;transition:all .14s;
+}
+.gen-btn:hover{border-color:var(--border2);color:var(--text);background:var(--surface2)}
+.gen-btn.active{border-color:var(--accent);background:var(--accent-dim);color:var(--text)}
+.gen-btn .gl{font-weight:700;font-size:13px;line-height:1}
+.gen-btn .gy{font-size:10px;color:var(--dim)}
+.gen-btn.active .gy{color:rgba(220,20,60,.65)}
+.nav-r{display:flex;align-items:center;gap:12px;margin-left:auto}
+.hint{font-size:11px;color:var(--dim);letter-spacing:.2px}
+.tog{
+  display:flex;align-items:center;justify-content:center;
+  width:34px;height:34px;border-radius:var(--r);
+  background:var(--surface2);color:var(--muted);transition:all .14s;
+}
+.tog:hover{background:var(--border);color:var(--text)}
+.tog.on{background:var(--accent-dim);color:var(--accent)}
+
+/* ── Main ── */
+.main{position:relative;flex:1;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#1c1c1c 0%,#0c0c0c 75%)}
+#cvs{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+
+/* ── Sidebar ── */
+.sb-wrap{
+  position:absolute;top:0;right:0;bottom:0;width:var(--sw);
+  transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+  z-index:50;pointer-events:none;
+}
+.sb-wrap.open{transform:translateX(0);pointer-events:all}
+.sidebar{
+  display:flex;flex-direction:column;height:100%;
+  background:rgba(14,14,14,.95);border-left:1px solid var(--border);
+  backdrop-filter:blur(18px);overflow:hidden;
+}
+
+/* Gen card */
+.gc{padding:14px 16px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(220,20,60,.07),transparent 55%)}
+.gc-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:11px}
+.gc-n{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.gc-y{font-size:11.5px;color:var(--muted)}
+.gc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.stat{display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:7px 3px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r)}
+.sv{font-size:12.5px;font-weight:700;color:var(--accent)}
+.sk{font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+
+/* Tabs */
+.tab-bar{display:flex;gap:0;padding:9px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.tab-btn{flex:1;padding:7px 0;font-size:13px;font-weight:500;color:var(--muted);
+  border-radius:var(--r);transition:all .14s}
+.tab-btn:hover{color:var(--text);background:var(--surface2)}
+.tab-btn.active{background:var(--accent-dim);color:var(--accent);font-weight:600}
+
+/* Scroll area */
+.ps{flex:1;overflow-y:auto;padding:13px;scrollbar-width:thin;scrollbar-color:var(--border2) transparent}
+.ps::-webkit-scrollbar{width:4px}
+.ps::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+
+/* Parts */
+.panel{display:flex;flex-direction:column;gap:18px}
+.pg{display:flex;flex-direction:column;gap:6px}
+.pgt{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--dim);padding:0 2px 4px;border-bottom:1px solid var(--border)}
+.pl{display:flex;flex-direction:column;gap:3px}
+.pb{
+  display:flex;flex-direction:column;gap:2px;padding:8px 11px;
+  border-radius:var(--r);border:1px solid var(--border);
+  background:var(--surface);text-align:left;transition:all .13s;
+}
+.pb:hover{border-color:var(--border2);background:var(--surface2)}
+.pb.active{border-color:var(--accent);background:var(--accent-dim)}
+.pn{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.pb.active .pn{color:#fff}
+.pd{font-size:11px;color:var(--muted);line-height:1.3}
+.bdg{font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;background:var(--accent);color:#fff}
+.sz{font-size:10.5px;color:var(--muted);font-weight:400}
+
+/* Colors */
+.cpanel{display:flex;flex-direction:column;gap:18px}
+.cr{display:flex;flex-direction:column;gap:7px}
+.crh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.crt{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--dim)}
+.crl{font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.mtog{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11px;color:var(--muted)}
+.mtog input{accent-color:var(--accent);width:12px;height:12px}
+.sg{display:flex;flex-wrap:wrap;gap:5px}
+.sw{
+  position:relative;width:28px;height:28px;border-radius:50%;
+  background-color:var(--c,#ccc);border:2px solid transparent;
+  outline:2px solid transparent;transition:all .13s;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.sw:hover{outline-color:var(--border2);transform:scale(1.1)}
+.sw.sel{border-color:var(--bg);outline-color:var(--accent);transform:scale(1.13)}
+.sw-check{width:9px;height:9px;pointer-events:none}
+.sw-c{
+  background:var(--surface2)!important;border-color:var(--border)!important;
+  outline-color:var(--border)!important;font-size:16px;color:var(--dim);
+  line-height:1;
+}
+.sw-c:hover{outline-color:var(--muted)!important}
+.sw-c input{position:absolute;opacity:0;inset:0;cursor:pointer;width:100%;height:100%}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="brand"><b>GTI</b><span>Configurator</span></div>
+    <div class="gen-picker" id="gen-picker">
+      <button class="gen-btn active" data-gen="mk6"><span class="gl">MK6</span><span class="gy">2010–2014</span></button>
+      <button class="gen-btn" data-gen="mk7"><span class="gl">MK7 / 7.5</span><span class="gy">2015–2021</span></button>
+      <button class="gen-btn" data-gen="mk8"><span class="gl">MK8</span><span class="gy">2022–present</span></button>
+    </div>
+    <div class="nav-r">
+      <span class="hint">Drag to rotate · Scroll to zoom</span>
+      <button class="tog" id="tog-sb" title="Toggle panel">
+        <svg viewBox="0 0 18 18" width="16" height="16" fill="none">
+          <rect x="2" y="3.5" width="14" height="1.8" rx="0.9" fill="currentColor"/>
+          <rect x="2" y="8.1" width="9" height="1.8" rx="0.9" fill="currentColor"/>
+          <rect x="2" y="12.7" width="11.5" height="1.8" rx="0.9" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 3-D area -->
+  <main class="main">
+    <canvas id="cvs"></canvas>
+
+    <!-- Sidebar -->
+    <div class="sb-wrap open" id="sb-wrap">
+      <aside class="sidebar">
+
+        <!-- Gen card -->
+        <div class="gc">
+          <div class="gc-h">
+            <span class="gc-n" id="gc-name">Golf GTI MK6</span>
+            <span class="gc-y" id="gc-yr">2010–2014</span>
+          </div>
+          <div class="gc-stats">
+            <div class="stat"><span class="sv" id="st-pw">200 hp</span><span class="sk">Power</span></div>
+            <div class="stat"><span class="sv" id="st-tq">280 Nm</span><span class="sk">Torque</span></div>
+            <div class="stat"><span class="sv" id="st-en">2.0T TSI</span><span class="sk">Engine</span></div>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="parts">Parts</button>
+          <button class="tab-btn" data-tab="colors">Colours</button>
+        </div>
+
+        <!-- Panel: Parts -->
+        <div class="ps" id="panel-parts">
+          <div class="panel">
+
+            <div class="pg">
+              <div class="pgt">Body Kit</div>
+              <div class="pl" data-part="bodyKit">
+                <button class="pb active" data-val="stock"><span class="pn">OEM Stock</span><span class="pd">Factory standard body panels</span></button>
+                <button class="pb" data-val="maxton"><span class="pn">Maxton Design <span class="bdg">Popular</span></span><span class="pd">Front lip, side skirts & rear diffuser</span></button>
+                <button class="pb" data-val="oettinger"><span class="pn">Oettinger <span class="bdg">OEM+</span></span><span class="pd">Full aerodynamic kit with carbon accents</span></button>
+                <button class="pb" data-val="apr"><span class="pn">APR Aero <span class="bdg">Track</span></span><span class="pd">Carbon fibre splitter & GT wing</span></button>
+              </div>
+            </div>
+
+            <div class="pg">
+              <div class="pgt">Wheels</div>
+              <div class="pl" data-part="rims">
+                <button class="pb active" data-val="stock"><span class="pn">OEM Stock <span class="sz">17"</span></span><span class="pd">Classix Silver 5-spoke</span></button>
+                <button class="pb" data-val="bbs"><span class="pn">BBS CH-R <span class="sz">18"</span></span><span class="pd">Multi-spoke motorsport classic</span></button>
+                <button class="pb" data-val="oz"><span class="pn">OZ Superturismo <span class="sz">18"</span></span><span class="pd">Racing heritage 5-spoke V-cut</span></button>
+                <button class="pb" data-val="rotiform"><span class="pn">Rotiform LHR <span class="sz">19"</span></span><span class="pd">Concave mesh with deep dish</span></button>
+              </div>
+            </div>
+
+            <div class="pg">
+              <div class="pgt">Exhaust</div>
+              <div class="pl" data-part="exhaust">
+                <button class="pb active" data-val="stock"><span class="pn">OEM Stock</span><span class="pd">Single 76mm polished tip</span></button>
+                <button class="pb" data-val="milltek"><span class="pn">Milltek Sport</span><span class="pd">Non-resonated cat-back, dual 90mm</span></button>
+                <button class="pb" data-val="akrapovic"><span class="pn">Akrapovic</span><span class="pd">Titanium cat-back, dual angled cut</span></button>
+                <button class="pb" data-val="apr_ex"><span class="pn">APR Turbo-Back</span><span class="pd">Full turbo-back, quad 76mm exits</span></button>
+              </div>
+            </div>
+
+            <div class="pg">
+              <div class="pgt">Intake</div>
+              <div class="pl" data-part="intake">
+                <button class="pb active" data-val="stock"><span class="pn">OEM Airbox</span><span class="pd">Factory sealed airbox</span></button>
+                <button class="pb" data-val="apr_in"><span class="pn">APR Cold Air <span class="bdg">+15 hp</span></span><span class="pd">Short-ram cold air intake</span></button>
+                <button class="pb" data-val="eventuri"><span class="pn">Eventuri Carbon <span class="bdg">Premium</span></span><span class="pd">Carbon fibre closed box intake</span></button>
+                <button class="pb" data-val="forge"><span class="pn">Forge Motorsport</span><span class="pd">Induction kit with heat shield</span></button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Panel: Colors (hidden initially) -->
+        <div class="ps" id="panel-colors" style="display:none">
+          <div class="cpanel" id="cpanel-root"></div>
+        </div>
+
+      </aside>
+    </div><!-- sb-wrap -->
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Data
+// ══════════════════════════════════════════════════════════════════════════════
+
+const GENS = {
+  mk6:{ label:'MK6',name:'Golf GTI MK6',years:'2010–2014',pw:'200 hp',tq:'280 Nm',en:'2.0T TSI',isMK8:false },
+  mk7:{ label:'MK7 / 7.5',name:'Golf GTI MK7',years:'2015–2021',pw:'220 hp',tq:'350 Nm',en:'2.0T EA888',isMK8:false },
+  mk8:{ label:'MK8',name:'Golf GTI MK8',years:'2022–present',pw:'241 hp',tq:'370 Nm',en:'2.0T TSI Evo2',isMK8:true },
+}
+
+const BODY_COLORS=[
+  {id:'t_red',l:'Tornado Red',h:'#C0392B'},
+  {id:'d_blk',l:'Deep Black Pearl',h:'#131313'},
+  {id:'lapiz',l:'Lapiz Blue',h:'#1A3A6E'},
+  {id:'silver',l:'Reflex Silver',h:'#A8A9AD'},
+  {id:'white',l:'Pure White',h:'#F2F2F2'},
+  {id:'carbon',l:'Carbon Steel',h:'#4A4A4A'},
+  {id:'kings',l:"King's Red",h:'#8B0000'},
+  {id:'rising',l:'Rising Blue',h:'#2E6FA3'},
+  {id:'urano',l:'Urano Grey',h:'#7A7C82'},
+  {id:'yellow',l:'Energetic Yellow',h:'#D4B800'},
+]
+const RIM_COLORS=[
+  {id:'bsilv',l:'Brushed Silver',h:'#B8B8B8'},
+  {id:'gblk',l:'Gloss Black',h:'#111'},
+  {id:'gmet',l:'Gunmetal',h:'#3D3D3D'},
+  {id:'gold',l:'Gold',h:'#B8860B'},
+  {id:'brnz',l:'Bronze',h:'#7D5A3C'},
+  {id:'hsilv',l:'Hyper Silver',h:'#D4D4D4'},
+]
+const CAL_COLORS=[
+  {id:'red',l:'GTI Red',h:'#CC0000'},
+  {id:'yel',l:'Racing Yellow',h:'#E5C100'},
+  {id:'blu',l:'Sport Blue',h:'#1A3A9E'},
+  {id:'blk',l:'Stealth Black',h:'#1A1A1A'},
+  {id:'silv',l:'Silver',h:'#A0A0A0'},
+]
+
+// ══════════════════════════════════════════════════════════════════════════════
+// App state
+// ══════════════════════════════════════════════════════════════════════════════
+
+const state = {
+  generation: 'mk6',
+  parts:  { bodyKit:'stock', rims:'stock', exhaust:'stock', intake:'stock' },
+  colors: { body:'#C0392B', roof:'#C0392B', rims:'#B8B8B8', calipers:'#CC0000', mirrors:'#C0392B' },
+  matchRoof: true,
+  matchMirrors: true,
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Scene setup
+// ══════════════════════════════════════════════════════════════════════════════
+
+const canvas = document.getElementById('cvs')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true })
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.15
+
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
+camera.position.set(5.2, 2.4, 5.2)
+
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.target.set(0, 0.5, 0)
+controls.enablePan = false
+controls.minDistance = 3.5
+controls.maxDistance = 13
+controls.minPolarAngle = 0.1
+controls.maxPolarAngle = Math.PI / 2 - 0.04
+controls.autoRotate = true
+controls.autoRotateSpeed = 0.5
+controls.update()
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.7))
+const sun = new THREE.DirectionalLight(0xffffff, 1.5)
+sun.position.set(8, 12, 6)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.camera.left=-8;sun.shadow.camera.right=8
+sun.shadow.camera.top=6;sun.shadow.camera.bottom=-6
+sun.shadow.camera.far=40
+scene.add(sun)
+const fill = new THREE.DirectionalLight(0xeef4ff, 0.55)
+fill.position.set(-6, 5, -5)
+scene.add(fill)
+const rim = new THREE.DirectionalLight(0xfff0e0, 0.3)
+rim.position.set(0, 2, -8)
+scene.add(rim)
+const topLight = new THREE.PointLight(0xfff5e0, 0.25, 20)
+topLight.position.set(0, 7, 0)
+scene.add(topLight)
+
+// Grid floor
+const grid = new THREE.GridHelper(30,60,0x1e1e1e,0x181818)
+grid.position.y = -0.005
+scene.add(grid)
+
+// Shadow receiver
+const floorGeo = new THREE.PlaneGeometry(20,12)
+const floorMesh = new THREE.Mesh(floorGeo, new THREE.ShadowMaterial({opacity:0.3}))
+floorMesh.rotation.x = -Math.PI/2
+floorMesh.receiveShadow = true
+scene.add(floorMesh)
+
+// Resize
+function resize(){
+  const w = canvas.offsetWidth, h = canvas.offsetHeight
+  renderer.setSize(w, h, false)
+  camera.aspect = w/h
+  camera.updateProjectionMatrix()
+}
+new ResizeObserver(resize).observe(canvas)
+resize()
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Materials (shared, updated on colour change)
+// ══════════════════════════════════════════════════════════════════════════════
+
+const mkPaint = (hex) => new THREE.MeshPhysicalMaterial({
+  color:hex, metalness:0.32, roughness:0.17, clearcoat:1.0, clearcoatRoughness:0.08
+})
+const glassMat = new THREE.MeshPhysicalMaterial({
+  color:'#0b1929', metalness:0, roughness:0.04,
+  transmission:0.55, opacity:0.78, transparent:true
+})
+const tireMat  = new THREE.MeshStandardMaterial({color:'#141414',roughness:0.95})
+const chromeMat= new THREE.MeshPhysicalMaterial({color:'#d0d0d0',metalness:0.95,roughness:0.05})
+const blackPl  = new THREE.MeshStandardMaterial({color:'#151515',roughness:0.82})
+const rotorMat = new THREE.MeshStandardMaterial({color:'#888',metalness:0.5,roughness:0.65})
+const gtiRedMat= new THREE.MeshStandardMaterial({color:'#DC143C',emissive:'#7a0000',emissiveIntensity:0.3,roughness:0.4})
+const glowWhite= new THREE.MeshStandardMaterial({color:'#eeeeff',emissive:'#ccddff',emissiveIntensity:0.4,roughness:0.1})
+const tailMat  = new THREE.MeshStandardMaterial({color:'#cc1100',emissive:'#aa0000',emissiveIntensity:0.45,roughness:0.2})
+const brakeMat = new THREE.MeshStandardMaterial({color:'#ff2200',emissive:'#cc0000',emissiveIntensity:0.5})
+
+let bodyMat   = mkPaint(state.colors.body)
+let roofMat   = mkPaint(state.colors.roof)
+let mirrorMat = mkPaint(state.colors.mirrors)
+let rimMat    = new THREE.MeshPhysicalMaterial({color:state.colors.rims,metalness:0.92,roughness:0.07})
+let calMat    = new THREE.MeshStandardMaterial({color:state.colors.calipers,roughness:0.35})
+
+// Tracked meshes for colour updates
+let bodyMeshes=[], roofMeshes=[], rimMeshes=[], calMeshes=[], mirrorMeshes=[]
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Car builder
+// ══════════════════════════════════════════════════════════════════════════════
+
+let carGroup = null
+
+function box(geo, mat, px,py,pz, rx=0,ry=0,rz=0, shadow=true){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(...geo), mat)
+  m.position.set(px,py,pz)
+  m.rotation.set(rx,ry,rz)
+  if(shadow){ m.castShadow=true; m.receiveShadow=false }
+  return m
+}
+function cyl(geo, mat, px,py,pz, rx=0,ry=0,rz=0, shadow=false){
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(...geo), mat)
+  m.position.set(px,py,pz)
+  m.rotation.set(rx,ry,rz)
+  if(shadow) m.castShadow=true
+  return m
+}
+
+// ── Wheel ────────────────────────────────────────────────────────────────────
+function buildWheel(wx, wy, wz, flip){
+  const g = new THREE.Group()
+  g.position.set(wx,wy,wz)
+
+  const rimStyle = state.parts.rims
+  const spokeN = {stock:5,bbs:10,oz:5,rotiform:12}[rimStyle]??5
+  const spokeW = {stock:0.038,bbs:0.026,oz:0.035,rotiform:0.022}[rimStyle]??0.038
+  const rimR   = rimStyle==='rotiform'?0.268:0.25
+
+  // Tyre (cylinder height along Z via rotation.x)
+  const tyre = cyl([0.33,0.33,0.22,48],tireMat,0,0,0,Math.PI/2)
+  g.add(tyre)
+
+  // Rim barrel (slightly smaller, dark inside)
+  const barrel = cyl([rimR,rimR,0.2,48],new THREE.MeshStandardMaterial({color:'#0a0a0a',roughness:0.5}),0,0,0,Math.PI/2)
+  g.add(barrel)
+
+  // Spokes
+  for(let i=0;i<spokeN;i++){
+    const a = (i/spokeN)*Math.PI*2
+    const sx = Math.sin(a)*rimR*0.5
+    const sy = Math.cos(a)*rimR*0.5
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(spokeW, rimR*0.94, 0.19), rimMat)
+    sp.position.set(sx, sy, 0)
+    sp.rotation.z = -a
+    g.add(sp)
+    rimMeshes.push(sp)
+  }
+
+  // Outer rim ring (face)
+  const outerZ = flip ? -0.105 : 0.105
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.007, 8, 48), rimMat)
+  ring.rotation.x = Math.PI/2
+  ring.position.set(0, 0, outerZ)
+  g.add(ring)
+  rimMeshes.push(ring)
+
+  // Hub cap
+  const hub = cyl([0.055,0.055,0.005,20],rimMat,0,0,outerZ,Math.PI/2)
+  g.add(hub)
+  rimMeshes.push(hub)
+
+  // Rotor
+  const innerZ = flip ? 0.04 : -0.04
+  const rotor = cyl([0.2,0.2,0.018,32],rotorMat,0,0,innerZ,Math.PI/2)
+  g.add(rotor)
+
+  // Caliper
+  const calZ = flip ? 0.07 : -0.07
+  const cal = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.14,0.07), calMat)
+  cal.position.set(0,-0.1,calZ)
+  g.add(cal)
+  calMeshes.push(cal)
+
+  return g
+}
+
+// ── Main car mesh ─────────────────────────────────────────────────────────────
+function buildCar(){
+  if(carGroup){ scene.remove(carGroup); carGroup.traverse(o=>{if(o.isMesh){o.geometry?.dispose()}}) }
+  bodyMeshes=[]; roofMeshes=[]; rimMeshes=[]; calMeshes=[]; mirrorMeshes=[]
+  carGroup = new THREE.Group()
+
+  const isMK8 = GENS[state.generation].isMK8
+  const hasKit = state.parts.bodyKit !== 'stock'
+  const hasWing= state.parts.bodyKit === 'apr'
+
+  // ── Lower body
+  const lb = box([3.95,0.68,1.88],bodyMat,0,0.34,0)
+  bodyMeshes.push(lb); carGroup.add(lb)
+
+  // Side rocker chrome strip
+  carGroup.add(box([3.78,0.012,0.005],chromeMat,0,0.006,0.943))
+  carGroup.add(box([3.78,0.012,0.005],chromeMat,0,0.006,-0.943))
+
+  // ── Cabin / roof
+  const cab = box([2.28,0.74,1.7],roofMat,-0.17,1.04,0)
+  roofMeshes.push(cab); carGroup.add(cab)
+
+  // ── Hood
+  const hood = box([0.88,0.11,1.82],bodyMat,1.65,0.695,0,0,0,-0.055)
+  bodyMeshes.push(hood); carGroup.add(hood)
+
+  // ── Windshield
+  carGroup.add(box([0.06,0.9,1.62],glassMat,0.79,1.02,0,0,0,-0.52))
+
+  // ── Rear window
+  carGroup.add(box([0.06,1.02,1.56],glassMat,-1.25,1.02,0,0,0,0.65))
+
+  // ── Side windows front
+  carGroup.add(box([0.95,0.38,0.01],glassMat,0.19,1.1,0.863))
+  carGroup.add(box([0.95,0.38,0.01],glassMat,0.19,1.1,-0.863))
+
+  // ── Side windows rear
+  carGroup.add(box([0.72,0.37,0.01],glassMat,-0.67,1.1,0.863))
+  carGroup.add(box([0.72,0.37,0.01],glassMat,-0.67,1.1,-0.863))
+
+  // ── Door seams
+  const seamMat = new THREE.MeshStandardMaterial({color:'#050505',roughness:1})
+  carGroup.add(box([0.01,0.65,0.004],seamMat,-0.27,0.55,0.946))
+  carGroup.add(box([0.01,0.65,0.004],seamMat,-0.27,0.55,-0.946))
+
+  // ── Front bumper / fascia
+  const fb = box([0.14,isMK8?0.44:0.37,1.86],bodyMat,2.04,0.19,0)
+  bodyMeshes.push(fb); carGroup.add(fb)
+
+  // Lower grille opening
+  carGroup.add(box([0.02,0.18,1.38],blackPl,2.055,0.09,0))
+  // Upper grille dark
+  carGroup.add(box([0.02,0.14,1.54],new THREE.MeshStandardMaterial({color:'#0c0c0c',roughness:0.8}),2.055,0.29,0))
+  // GTI red stripe
+  carGroup.add(box([0.026,0.034,1.54],gtiRedMat,2.062,0.22,0))
+
+  // MK8 full-width LED strip (front)
+  if(isMK8){
+    carGroup.add(box([0.02,0.024,1.87],new THREE.MeshStandardMaterial({color:'#eeeeff',emissive:'#aabbff',emissiveIntensity:0.7}),2.062,0.43,0))
+  }
+
+  // ── Headlights
+  ;[0.62,-0.62].forEach(z=>{
+    carGroup.add(box([0.02,0.17,0.5],glowWhite,2.066,0.36,z))
+    carGroup.add(box([0.02,0.028,0.5],new THREE.MeshStandardMaterial({color:'#ffffff',emissive:'#ffffff',emissiveIntensity:0.7}),2.066,0.28,z))
+  })
+
+  // ── A-pillar covers (body colour)
+  ;[0.83,-0.83].forEach(z=>{
+    const ap = box([0.04,0.62,0.07],bodyMat,1.02,0.96,z)
+    bodyMeshes.push(ap); carGroup.add(ap)
+  })
+
+  // ── Rear bumper
+  const rb = box([0.14,0.42,1.86],bodyMat,-2.04,0.2,0)
+  bodyMeshes.push(rb); carGroup.add(rb)
+
+  // Rear diffuser area (black)
+  carGroup.add(box([0.02,0.14,1.3],blackPl,-2.055,0.07,0))
+
+  // ── Taillights
+  if(isMK8){
+    const mk8TailMat = new THREE.MeshStandardMaterial({color:'#ff2200',emissive:'#cc1100',emissiveIntensity:0.5})
+    carGroup.add(box([0.02,0.036,1.87],mk8TailMat,-2.066,0.44,0))
+  } else {
+    ;[0.64,-0.64].forEach(z=>{
+      carGroup.add(box([0.02,0.22,0.48],tailMat,-2.066,0.36,z))
+    })
+  }
+
+  // High-mount brake light
+  carGroup.add(box([0.02,0.028,1.28],brakeMat,-1.32,1.445,0))
+
+  // ── Roof spoiler lip
+  const sp = box([0.2,0.04,1.54],roofMat,-1.27,1.448,0)
+  roofMeshes.push(sp); carGroup.add(sp)
+
+  // APR GT wing
+  if(hasWing){
+    carGroup.add(box([0.06,0.08,1.82],blackPl,-1.6,1.62,0))
+    ;[0.72,-0.72].forEach(z=>{
+      carGroup.add(box([0.04,0.24,0.04],blackPl,-1.58,1.7,z))
+    })
+  }
+
+  // ── Side mirrors
+  ;[0.92,-0.92].forEach(z=>{
+    const mr = box([0.18,0.1,0.1],mirrorMat,0.84,1.19,z)
+    mirrorMeshes.push(mr); carGroup.add(mr)
+    // Mirror glass
+    carGroup.add(box([0.01,0.08,0.09],glassMat,0.93,1.19,z))
+  })
+
+  // ── Body kit additions
+  if(hasKit){
+    ;[0.954,-0.954].forEach(z=>{
+      carGroup.add(box([2.98,0.065,0.065],blackPl,0,0.032,z))
+    })
+    carGroup.add(box([0.065,0.04,1.82],blackPl,2.065,0.02,0))
+  }
+
+  // Rear diffuser fins for certain kits
+  if(state.parts.bodyKit==='apr'||state.parts.bodyKit==='oettinger'){
+    ;[-0.42,-0.14,0.14,0.42].forEach(z=>{
+      carGroup.add(box([0.06,0.1,0.025],new THREE.MeshStandardMaterial({color:'#0a0a0a',roughness:0.7}),-2.072,0.07,z))
+    })
+  }
+
+  // ── Exhaust tips
+  const exCfg = {
+    stock:   {tips:[{z:0.38}],r:0.038},
+    milltek: {tips:[{z:0.38},{z:-0.38}],r:0.052},
+    akrapovic:{tips:[{z:0.38},{z:-0.38}],r:0.058},
+    apr_ex:  {tips:[{z:0.52},{z:0.3},{z:-0.3},{z:-0.52}],r:0.042},
+  }
+  const ex = exCfg[state.parts.exhaust] ?? exCfg.stock
+  ex.tips.forEach(t=>{
+    const tipG = new THREE.Group()
+    tipG.position.set(-2.075,0.09,t.z)
+    const tipMat = new THREE.MeshPhysicalMaterial({color:'#cccccc',metalness:0.92,roughness:0.06})
+    const outer = cyl([ex.r,ex.r,0.06,20],tipMat,0,0,0,0,0,Math.PI/2)
+    const inner = cyl([ex.r*0.7,ex.r*0.7,0.06,20],new THREE.MeshStandardMaterial({color:'#060606',roughness:0.9}),0,0,0,0,0,Math.PI/2)
+    tipG.add(outer,inner)
+    carGroup.add(tipG)
+  })
+
+  // ── Wheel arch dark insets
+  [[1.18,0.96],[1.18,-0.96],[-1.18,0.96],[-1.18,-0.96]].forEach(([x,z])=>{
+    const arch = cyl([0.36,0.36,0.06,32],new THREE.MeshStandardMaterial({color:'#080808',roughness:0.95}),x,0.34,z,Math.PI/2)
+    carGroup.add(arch)
+  })
+
+  // ── Wheels
+  carGroup.add(buildWheel( 1.18, 0.33,  0.97, false))
+  carGroup.add(buildWheel( 1.18, 0.33, -0.97, true))
+  carGroup.add(buildWheel(-1.18, 0.33,  0.97, false))
+  carGroup.add(buildWheel(-1.18, 0.33, -0.97, true))
+
+  carGroup.castShadow = true
+  scene.add(carGroup)
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Colour updaters
+// ══════════════════════════════════════════════════════════════════════════════
+
+function applyBodyColor(hex){
+  bodyMat.color.set(hex)
+}
+function applyRoofColor(hex){
+  roofMat.color.set(hex)
+}
+function applyMirrorColor(hex){
+  mirrorMat.color.set(hex)
+}
+function applyRimColor(hex){
+  rimMat.color.set(hex)
+}
+function applyCaliperColor(hex){
+  calMat.color.set(hex)
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Render loop
+// ══════════════════════════════════════════════════════════════════════════════
+
+function animate(){
+  requestAnimationFrame(animate)
+  controls.update()
+  renderer.render(scene, camera)
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// UI — Colour panel builder
+// ══════════════════════════════════════════════════════════════════════════════
+
+function makeSwatch(color, selectedHex, onPick){
+  const btn = document.createElement('button')
+  btn.className='sw'+(color.h===selectedHex?' sel':'')
+  btn.style.setProperty('--c', color.h)
+  btn.title = color.l
+  if(color.h===selectedHex){
+    btn.innerHTML=`<svg class="sw-check" viewBox="0 0 10 10" fill="none"><polyline points="2,5 4.5,7.5 8,3" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  }
+  btn.addEventListener('click',()=>onPick(color.h))
+  return btn
+}
+
+function makeColorRow(title, colors, stateKey, extra=null){
+  const row = document.createElement('div')
+  row.className='cr'
+  row.dataset.key=stateKey
+
+  const hdr = document.createElement('div')
+  hdr.className='crh'
+  const ttl = document.createElement('span')
+  ttl.className='crt'
+  ttl.textContent=title
+  const lbl = document.createElement('span')
+  lbl.className='crl'
+  lbl.dataset.lblKey=stateKey
+  lbl.textContent=colors.find(c=>c.h===state.colors[stateKey])?.l??'Custom'
+  hdr.appendChild(ttl)
+  hdr.appendChild(lbl)
+  if(extra) hdr.appendChild(extra)
+  row.appendChild(hdr)
+
+  const grid = document.createElement('div')
+  grid.className='sg'
+  grid.dataset.swKey=stateKey
+
+  function updateGrid(selectedHex){
+    grid.innerHTML=''
+    colors.forEach(c=>{
+      grid.appendChild(makeSwatch(c, selectedHex, pick))
+    })
+    // Custom picker
+    const cust = document.createElement('label')
+    cust.className='sw sw-c'
+    cust.title='Custom colour'
+    cust.textContent='+'
+    const inp = document.createElement('input')
+    inp.type='color'
+    inp.value=selectedHex
+    inp.addEventListener('input',e=>pick(e.target.value))
+    cust.appendChild(inp)
+    grid.appendChild(cust)
+  }
+
+  function pick(hex){
+    state.colors[stateKey]=hex
+    if(stateKey==='body'){
+      applyBodyColor(hex)
+      if(state.matchRoof){state.colors.roof=hex;applyRoofColor(hex);refreshRow('roof')}
+      if(state.matchMirrors){state.colors.mirrors=hex;applyMirrorColor(hex);refreshRow('mirrors')}
+    } else if(stateKey==='roof')     applyRoofColor(hex)
+      else if(stateKey==='rims')     applyRimColor(hex)
+      else if(stateKey==='calipers') applyCaliperColor(hex)
+      else if(stateKey==='mirrors')  applyMirrorColor(hex)
+    updateGrid(hex)
+    const lblEl=document.querySelector(`[data-lbl-key="${stateKey}"]`)
+    if(lblEl) lblEl.textContent=colors.find(c=>c.h===hex)?.l??'Custom'
+  }
+
+  updateGrid(state.colors[stateKey])
+  row.appendChild(grid)
+  return row
+}
+
+function refreshRow(key){
+  const grid=document.querySelector(`[data-sw-key="${key}"]`)
+  if(!grid)return
+  const colors = key==='rims'?RIM_COLORS:key==='calipers'?CAL_COLORS:BODY_COLORS
+  grid.innerHTML=''
+  const hex=state.colors[key]
+  colors.forEach(c=>{
+    grid.appendChild(makeSwatch(c,hex,h=>{
+      state.colors[key]=h
+      if(key==='rims')applyRimColor(h)
+      else if(key==='calipers')applyCaliperColor(h)
+      else if(key==='mirrors')applyMirrorColor(h)
+      else if(key==='roof')applyRoofColor(h)
+      refreshRow(key)
+    }))
+  })
+  const lbl=document.querySelector(`[data-lbl-key="${key}"]`)
+  if(lbl) lbl.textContent=colors.find(c=>c.h===hex)?.l??'Custom'
+}
+
+function buildColorPanel(){
+  const root=document.getElementById('cpanel-root')
+  root.innerHTML=''
+
+  root.appendChild(makeColorRow('Body', BODY_COLORS, 'body'))
+
+  // Roof row with match toggle
+  const mRoofToggle=document.createElement('label')
+  mRoofToggle.className='mtog'
+  const mRoofCb=document.createElement('input')
+  mRoofCb.type='checkbox'
+  mRoofCb.checked=state.matchRoof
+  mRoofCb.addEventListener('change',e=>{
+    state.matchRoof=e.target.checked
+    if(state.matchRoof){state.colors.roof=state.colors.body;applyRoofColor(state.colors.roof);refreshRow('roof')}
+  })
+  mRoofToggle.appendChild(mRoofCb)
+  mRoofToggle.appendChild(document.createTextNode('Match body'))
+  root.appendChild(makeColorRow('Roof',BODY_COLORS,'roof',mRoofToggle))
+
+  root.appendChild(makeColorRow('Wheels',RIM_COLORS,'rims'))
+  root.appendChild(makeColorRow('Brake Calipers',CAL_COLORS,'calipers'))
+
+  // Mirrors with match toggle
+  const mMirToggle=document.createElement('label')
+  mMirToggle.className='mtog'
+  const mMirCb=document.createElement('input')
+  mMirCb.type='checkbox'
+  mMirCb.checked=state.matchMirrors
+  mMirCb.addEventListener('change',e=>{
+    state.matchMirrors=e.target.checked
+    if(state.matchMirrors){state.colors.mirrors=state.colors.body;applyMirrorColor(state.colors.mirrors);refreshRow('mirrors')}
+  })
+  mMirToggle.appendChild(mMirCb)
+  mMirToggle.appendChild(document.createTextNode('Match body'))
+  root.appendChild(makeColorRow('Mirror Caps',BODY_COLORS,'mirrors',mMirToggle))
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// UI — Event wiring
+// ══════════════════════════════════════════════════════════════════════════════
+
+// Generation picker
+document.querySelectorAll('.gen-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.gen-btn').forEach(b=>b.classList.remove('active'))
+    btn.classList.add('active')
+    state.generation=btn.dataset.gen
+    const g=GENS[state.generation]
+    document.getElementById('gc-name').textContent=g.name
+    document.getElementById('gc-yr').textContent=g.years
+    document.getElementById('st-pw').textContent=g.pw
+    document.getElementById('st-tq').textContent=g.tq
+    document.getElementById('st-en').textContent=g.en
+    buildCar()
+  })
+})
+
+// Sidebar toggle
+const sbWrap=document.getElementById('sb-wrap')
+const togBtn=document.getElementById('tog-sb')
+togBtn.addEventListener('click',()=>{
+  sbWrap.classList.toggle('open')
+  togBtn.classList.toggle('on')
+})
+togBtn.classList.add('on') // starts open
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'))
+    btn.classList.add('active')
+    const t=btn.dataset.tab
+    document.getElementById('panel-parts').style.display=t==='parts'?'':'none'
+    document.getElementById('panel-colors').style.display=t==='colors'?'':'none'
+  })
+})
+
+// Parts selection
+document.querySelectorAll('[data-part]').forEach(list=>{
+  const partKey=list.dataset.part
+  list.querySelectorAll('.pb').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      list.querySelectorAll('.pb').forEach(b=>b.classList.remove('active'))
+      btn.classList.add('active')
+      state.parts[partKey]=btn.dataset.val
+      buildCar() // rebuild for part changes (geometry changes needed)
+    })
+  })
+})
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Initialise
+// ══════════════════════════════════════════════════════════════════════════════
+
+buildCar()
+buildColorPanel()
+animate()
+</script>
+</body>
+</html>
